@@ -14,6 +14,17 @@
 
 import { LlmFailureGuard } from './llm-guard.ts'
 
+/**
+ * 去掉末尾斜杠。
+ * 不用 /\/+$/ 这种「量词收尾」正则：CodeQL js/polynomial-redos 认为它在长串 '/' 上
+ * 有回溯风险。这里改成一次线性扫描，行为完全一致。
+ */
+function trimTrailingSlashes(input: string): string {
+  let end = input.length
+  while (end > 0 && input.charCodeAt(end - 1) === 47 /* '/' */) end -= 1
+  return input.slice(0, end)
+}
+
 export interface LlmConfig {
   apiKey?: string
   baseURL?: string
@@ -68,7 +79,7 @@ export function createCompleteFn(
       const configuredBaseURL = llmConfig?.baseURL ?? llmConfig?.baseUrl
       if (configuredBaseURL) {
         const config = llmConfig!
-        const baseURL = configuredBaseURL.replace(/\/+$/, '')
+        const baseURL = trimTrailingSlashes(configuredBaseURL)
         const llmModel = config.model ?? model
         const res = await fetchRetry(`${baseURL}/chat/completions`, {
           method: 'POST',

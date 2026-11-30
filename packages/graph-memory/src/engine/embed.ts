@@ -22,6 +22,17 @@
 
 import type { EmbeddingConfig } from '../types.ts'
 
+/**
+ * 去掉末尾斜杠。
+ * 不用 /\/+$/ 这种「量词收尾」正则：CodeQL js/polynomial-redos 认为它在长串 '/' 上
+ * 有回溯风险。这里改成一次线性扫描，行为完全一致。
+ */
+function trimTrailingSlashes(input: string): string {
+  let end = input.length
+  while (end > 0 && input.charCodeAt(end - 1) === 47 /* '/' */) end -= 1
+  return input.slice(0, end)
+}
+
 export type EmbedMode = 'db' | 'query'
 export type EmbedFn = (text: string, mode?: EmbedMode) => Promise<number[]>
 
@@ -79,7 +90,7 @@ export async function createEmbedFn(cfg: EmbeddingConfig | undefined): Promise<E
   if (!cfg || (!cfg.apiKey && !cfg.apiKeyResolver && !cfg.baseURL && !cfg.baseUrl)) return null
   const config = cfg
 
-  const baseURL    = (config.baseURL ?? config.baseUrl ?? 'https://api.openai.com/v1').replace(/\/+$/, '')
+  const baseURL    = trimTrailingSlashes(config.baseURL ?? config.baseUrl ?? 'https://api.openai.com/v1')
   const model      = config.model ?? 'text-embedding-3-small'
   const dimensions = config.dimensions && config.dimensions > 0 ? config.dimensions : undefined
   const minimax    = isMinimaxEndpoint(baseURL)
